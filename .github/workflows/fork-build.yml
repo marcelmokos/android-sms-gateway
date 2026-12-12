@@ -18,6 +18,8 @@ jobs:
       matrix:
         build-type: [debug, release]
     name: Build ${{ matrix.build-type }}
+    permissions:
+      contents: write
     uses: ./.github/workflows/build-apk.yml
     with:
       version-name: fork-${{ github.sha }}
