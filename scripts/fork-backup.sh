@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Backs up the fork's signing key and passwords into Bitwarden Secrets Manager (project "macbook").
+# Needs: bws (Bitwarden Secrets Manager CLI), jq, BWS_ACCESS_TOKEN in the environment
+# (the machine account of this computer). Secrets that already exist are skipped.
+# Nothing is printed except key names and status.
+set -euo pipefail
+
+DIR="${KEYSTORE_DIR:-$HOME/.android-sms-gateway}"
+PROJECT_NAME="${BWS_PROJECT_NAME:-macbook}"
+PREFIX="android-sms-gateway"
+
+for cmd in bws jq base64; do
+  command -v "$cmd" >/dev/null || { echo "Missing command: $cmd"; exit 1; }
+done
+[[ -n "${BWS_ACCESS_TOKEN:-}" ]] || { echo "BWS_ACCESS_TOKEN is not set in this shell."; exit 1; }
+[[ -f "$DIR/keystore.jks" && -f "$DIR/signing.env" ]] || { echo "Nothing to back up in $DIR"; exit 1; }
+
+# shellcheck disable=SC1090
+source "$DIR/signing.env"
+
+PROJECT_ID="$(bws project list | jq -r --arg n "$PROJECT_NAME" '.[] | select(.name==$n) | .id' | head -1)"
+[[ -n "$PROJECT_ID" ]] || { echo "Bitwarden project '$PROJECT_NAME' not found for this token."; exit 1; }
+
+EXISTING="$(bws secret list "$PROJECT_ID" | jq -r '.[].key')"
+
+put() {
+  local key="$1" value="$2"
+  if grep -qx "$key" <<<"$EXISTING"; then
+    echo "skip   $key (already in $PROJECT_NAME)"
+  else
+    bws secret create "$key" "$value" "$PROJECT_ID" >/dev/null
+    echo "saved  $key"
+  fi
+}
+
+put "$PREFIX-keystore-b64" "$(base64 < "$DIR/keystore.jks" | tr -d '\n')"
+put "$PREFIX-store-password" "$STORE_PASSWORD"
+put "$PREFIX-key-password" "$KEY_PASSWORD"
+echo "Backup done. Restore: bws secret get <id> | jq -r .value | base64 -d > keystore.jks"

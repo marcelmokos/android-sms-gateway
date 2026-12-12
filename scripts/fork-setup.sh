@@ -70,4 +70,10 @@ gh secret set SIGNING_KEY_ALIAS --repo "$REPO" --body "$ALIAS"
 gh secret set SIGNING_KEY_PASSWORD --repo "$REPO" --body "$KEY_PASSWORD"
 gh secret set SIGNING_STORE_PASSWORD --repo "$REPO" --body "$STORE_PASSWORD"
 
+if command -v bws >/dev/null && [[ -n "${BWS_ACCESS_TOKEN:-}" ]]; then
+  "$(dirname "$0")/fork-backup.sh" || echo "Bitwarden backup failed, back up $DIR by hand."
+else
+  echo "bws or BWS_ACCESS_TOKEN missing: run scripts/fork-backup.sh later, or back up $DIR by hand."
+fi
+
 echo "Secrets set on $REPO. Run the build: gh workflow run fork-build.yml --repo $REPO"
