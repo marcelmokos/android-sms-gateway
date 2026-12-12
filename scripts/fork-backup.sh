@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Backs up the fork's signing key and passwords into Bitwarden Secrets Manager (default project "macbook", change with BWS_PROJECT_NAME).
-# Needs: bws (Bitwarden Secrets Manager CLI), jq, BWS_ACCESS_TOKEN in the environment
-# (the machine account of this computer). Secrets that already exist are skipped.
+# Needs: bws (Bitwarden Secrets Manager CLI), jq, and the machine account token, taken from
+# BWS_ACCESS_TOKEN or, on macOS, from the Keychain (service bws, account access-token). Secrets that already exist are skipped.
 # Nothing is printed except key names and status.
 set -euo pipefail
 
@@ -12,7 +12,12 @@ PREFIX="android-sms-gateway"
 for cmd in bws jq base64; do
   command -v "$cmd" >/dev/null || { echo "Missing command: $cmd"; exit 1; }
 done
-[[ -n "${BWS_ACCESS_TOKEN:-}" ]] || { echo "BWS_ACCESS_TOKEN is not set in this shell."; exit 1; }
+# On macOS the machine account token lives in the Keychain (service "bws", account "access-token").
+if [[ -z "${BWS_ACCESS_TOKEN:-}" ]] && command -v security >/dev/null; then
+  BWS_ACCESS_TOKEN="$(security find-generic-password -s bws -a access-token -w 2>/dev/null || true)"
+  export BWS_ACCESS_TOKEN
+fi
+[[ -n "${BWS_ACCESS_TOKEN:-}" ]] || { echo "No BWS_ACCESS_TOKEN in the environment or in the Keychain (service bws, account access-token)."; exit 1; }
 [[ -f "$DIR/keystore.jks" && -f "$DIR/signing.env" ]] || { echo "Nothing to back up in $DIR"; exit 1; }
 
 # shellcheck disable=SC1090
