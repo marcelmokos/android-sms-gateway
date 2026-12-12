@@ -14,11 +14,14 @@ concurrency:
 
 jobs:
   build:
-    name: Build release
+    strategy:
+      matrix:
+        build-type: [debug, release]
+    name: Build ${{ matrix.build-type }}
     uses: ./.github/workflows/build-apk.yml
     with:
       version-name: fork-${{ github.sha }}
-      build-type: release
+      build-type: ${{ matrix.build-type }}
     secrets:
       google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
       signing-key-store-base64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
