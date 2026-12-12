@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backs up the fork's signing key and passwords into Bitwarden Secrets Manager (project "macbook").
+# Backs up the fork's signing key and passwords into Bitwarden Secrets Manager (default project "macbook", change with BWS_PROJECT_NAME).
 # Needs: bws (Bitwarden Secrets Manager CLI), jq, BWS_ACCESS_TOKEN in the environment
 # (the machine account of this computer). Secrets that already exist are skipped.
 # Nothing is printed except key names and status.
@@ -19,7 +19,12 @@ done
 source "$DIR/signing.env"
 
 PROJECT_ID="$(bws project list | jq -r --arg n "$PROJECT_NAME" '.[] | select(.name==$n) | .id' | head -1)"
-[[ -n "$PROJECT_ID" ]] || { echo "Bitwarden project '$PROJECT_NAME' not found for this token."; exit 1; }
+if [[ -z "$PROJECT_ID" ]]; then
+  echo "Bitwarden project '$PROJECT_NAME' not found for this token. Projects it can see:"
+  bws project list | jq -r '.[].name'
+  echo "Run again with BWS_PROJECT_NAME=<name>."
+  exit 1
+fi
 
 EXISTING="$(bws secret list "$PROJECT_ID" | jq -r '.[].key')"
 
